@@ -1488,7 +1488,6 @@ checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 [[package]]
 name = "linuxviewer"
 version = "0.1.0"
-source = "git+https://github.com/DeanOpen/MacViewer?rev=04873b5994981a989eb52dc19dc8a746e562eb91#04873b5994981a989eb52dc19dc8a746e562eb91"
 dependencies = [
  "ab_glyph",
  "aes 0.8.4",

@@ -1,0 +1,3 @@
+[submodule "vendor/MacViewer"]
+	path = vendor/MacViewer
+	url = https://github.com/DeanOpen/MacViewer
