@@ -6,3 +6,5 @@ publish = false
 
 [dependencies]
 linuxviewer = { git = "https://github.com/DeanOpen/MacViewer", rev = "04873b5994981a989eb52dc19dc8a746e562eb91", default-features = false, features = ["desktop"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSAlert", "NSImage", "NSApplication", "NSButton", "NSControl", "NSResponder", "NSSecureTextField", "NSTextField", "NSView", "NSWindow", "NSRunningApplication"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString", "NSGeometry"] }
