@@ -1,9 +1,11 @@
 mod history;
 
 use linuxviewer::{profile::Profile, ui, wire::Result};
+use objc2::{sel, AnyThread, MainThreadOnly};
 use objc2_app_kit::{
     NSAlert, NSAlertFirstButtonReturn, NSAlertThirdButtonReturn, NSApplication,
-    NSApplicationActivationPolicy, NSImage, NSSecureTextField, NSTextField, NSView,
+    NSApplicationActivationPolicy, NSImage, NSMenu, NSMenuItem, NSSecureTextField, NSTextField,
+    NSView,
 };
 use objc2_foundation::{ns_string, MainThreadMarker, NSPoint, NSRect, NSSize};
 
@@ -11,7 +13,7 @@ const FORM_ARGUMENT: &str = "--connection-form";
 const VIEWER_ARGUMENT: &str = "--viewer-session";
 const RETRY_ARGUMENT: &str = "--retry";
 const FIELD_SEPARATOR: char = '\n';
-const REMOTE_DESKTOP_SYMBOL: &str = "desktopcomputer";
+const APP_ICON: &[u8] = include_bytes!("../resources/AppIcon.icns");
 const MAX_PARTNER_ID: usize = 64;
 const FIELD_WIDTH: f64 = 280.0;
 const FIELD_HEIGHT: f64 = 24.0;
@@ -93,16 +95,32 @@ fn connection_form(retry: bool) -> Result<Option<(String, String)>> {
     let mtm = MainThreadMarker::new().ok_or("Start the viewer on the macOS main thread.")?;
     let app = NSApplication::sharedApplication(mtm);
     app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
+    let menu = NSMenu::new(mtm);
+    let app_item = NSMenuItem::new(mtm);
+    menu.addItem(&app_item);
+    app_item.setSubmenu(Some(&NSMenu::new(mtm)));
+    let edit_item = NSMenuItem::new(mtm);
+    let edit = NSMenu::initWithTitle(NSMenu::alloc(mtm), ns_string!("Edit"));
+    unsafe {
+        edit.addItemWithTitle_action_keyEquivalent(
+            ns_string!("Paste"),
+            Some(sel!(paste:)),
+            ns_string!("v"),
+        );
+    }
+    menu.addItem(&edit_item);
+    edit_item.setSubmenu(Some(&edit));
+    app.setMainMenu(Some(&menu));
     app.finishLaunching();
     app.activate();
     let alert = NSAlert::new(mtm);
-    let icon = NSImage::imageWithSystemSymbolName_accessibilityDescription(
-        &objc2_foundation::NSString::from_str(REMOTE_DESKTOP_SYMBOL),
-        None,
-    );
-    if let Some(icon) = &icon {
+    if let Some(icon) = NSImage::initWithData(
+        NSImage::alloc(),
+        &objc2_foundation::NSData::with_bytes(APP_ICON),
+    ) {
         unsafe {
-            alert.setIcon(Some(icon));
+            app.setApplicationIconImage(Some(&icon));
+            alert.setIcon(Some(&icon));
         }
     }
     alert.setMessageText(ns_string!("Connect to UltraViewer"));
