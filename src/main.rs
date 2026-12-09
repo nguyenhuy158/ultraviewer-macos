@@ -1,7 +1,9 @@
+mod history;
+
 use linuxviewer::{profile::Profile, ui, wire::Result};
 use objc2_app_kit::{
-    NSAlert, NSAlertFirstButtonReturn, NSApplication, NSApplicationActivationPolicy, NSImage,
-    NSSecureTextField, NSTextField, NSView,
+    NSAlert, NSAlertFirstButtonReturn, NSAlertThirdButtonReturn, NSApplication,
+    NSApplicationActivationPolicy, NSImage, NSSecureTextField, NSTextField, NSView,
 };
 use objc2_foundation::{ns_string, MainThreadMarker, NSPoint, NSRect, NSSize};
 
@@ -80,6 +82,8 @@ fn connection_form() -> Result<Option<(String, String)>> {
         .addButtonWithTitle(ns_string!("Cancel"))
         .setKeyEquivalent(ns_string!("\u{1b}"));
 
+    alert.addButtonWithTitle(ns_string!("History"));
+
     let form = NSView::new(mtm);
     form.setFrame(row(0.0, TOP_ROW + ROW_HEIGHT));
     let id = NSTextField::new(mtm);
@@ -98,8 +102,13 @@ fn connection_form() -> Result<Option<(String, String)>> {
     alert.setAccessoryView(Some(&form));
     alert.window().setInitialFirstResponder(Some(&id));
     loop {
-        if alert.runModal() != NSAlertFirstButtonReturn {
-            return Ok(None);
+        match alert.runModal() {
+            response if response == NSAlertThirdButtonReturn => {
+                history::show(mtm);
+                continue;
+            }
+            response if response == NSAlertFirstButtonReturn => {}
+            _ => return Ok(None),
         }
         let Some(id) = partner_id(&id.stringValue().to_string()) else {
             alert.setInformativeText(ns_string!("Enter a numeric partner ID."));
@@ -108,6 +117,12 @@ fn connection_form() -> Result<Option<(String, String)>> {
         let secret = password.stringValue().to_string();
         if secret.is_empty() {
             alert.setInformativeText(ns_string!("Enter the current partner password."));
+            continue;
+        }
+        if history::record(&id).is_err() {
+            alert.setInformativeText(ns_string!(
+                "Could not save this attempt. Check your local storage and try again."
+            ));
             continue;
         }
         password.setStringValue(ns_string!(""));
