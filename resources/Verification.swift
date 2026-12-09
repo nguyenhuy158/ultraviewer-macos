@@ -84,6 +84,9 @@ components.queryItems = [
     URLQueryItem(name: "esc", value: fields.count > 1 ? String(fields[1]) : ""),
     URLQueryItem(name: "extra", value: fields.count > 2 ? String(fields[2]) : "")
 ]
+let literalPlus = "+"
+let encodedPlus = "%2B"
+components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: literalPlus, with: encodedPlus)
 guard let url = components.url else { exit(EXIT_FAILURE) }
 let owner = getppid()
 let app = NSApplication.shared
