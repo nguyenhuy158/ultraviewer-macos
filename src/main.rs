@@ -7,7 +7,7 @@ use objc2_app_kit::{
     NSApplicationActivationPolicy, NSImage, NSMenu, NSMenuItem, NSSecureTextField, NSTextField,
     NSView,
 };
-use objc2_foundation::{ns_string, MainThreadMarker, NSPoint, NSRect, NSSize};
+use objc2_foundation::{ns_string, MainThreadMarker, NSPoint, NSRect, NSSize, NSString};
 
 const FORM_ARGUMENT: &str = "--connection-form";
 const VIEWER_ARGUMENT: &str = "--viewer-session";
@@ -156,7 +156,16 @@ fn connection_form(retry: bool) -> Result<Option<(String, String)>> {
     loop {
         match alert.runModal() {
             response if response == NSAlertThirdButtonReturn => {
-                history::show(mtm);
+                match history::show(mtm) {
+                    Ok(Some((partner, saved))) => {
+                        id.setStringValue(&NSString::from_str(&partner));
+                        password.setStringValue(&NSString::from_str(&saved));
+                    }
+                    Ok(None) => {}
+                    Err(_) => alert.setInformativeText(ns_string!(
+                        "Could not read history or unlock the saved password."
+                    )),
+                }
                 continue;
             }
             response if response == NSAlertFirstButtonReturn => {}
@@ -171,9 +180,9 @@ fn connection_form(retry: bool) -> Result<Option<(String, String)>> {
             alert.setInformativeText(ns_string!("Enter the current partner password."));
             continue;
         }
-        if history::record(&id).is_err() {
+        if history::record(&id, &secret).is_err() {
             alert.setInformativeText(ns_string!(
-                "Could not save this attempt. Check your local storage and try again."
+                "Could not save this attempt. Check Keychain and local storage and try again."
             ));
             continue;
         }
