@@ -1,0 +1,8 @@
+[package]
+name = "ultraviewer-macos"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+linuxviewer = { git = "https://github.com/DeanOpen/MacViewer", rev = "04873b5994981a989eb52dc19dc8a746e562eb91", default-features = false, features = ["desktop"] }
