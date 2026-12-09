@@ -1,5 +1,3 @@
-use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn, NSAlertThirdButtonReturn, NSPopUpButton};
-use objc2_foundation::{ns_string, MainThreadMarker, NSString};
 use security_framework::passwords::{
     delete_generic_password, get_generic_password, set_generic_password,
 };
@@ -16,7 +14,6 @@ const SERVICE: &str = "UltraViewer Rust connection attempts";
 const COLUMN: &str = "    ";
 const KEY_SEPARATOR: char = '\t';
 const KEY_BYTES: usize = 16;
-const PAGE_SIZE: usize = 8;
 const DATE_COMMAND: &str = "/bin/date";
 const DATE_FORMAT: &str = "+%Y-%m-%d %H:%M:%S %z";
 
@@ -64,14 +61,14 @@ fn save_attempt(path: &Path, id: &str, password: &str, timestamp: &str) -> io::R
     result
 }
 
-struct Attempt<'a> {
-    timestamp: &'a str,
-    id: &'a str,
+pub struct Attempt<'a> {
+    pub timestamp: &'a str,
+    pub id: &'a str,
     key: Option<&'a str>,
 }
 
 impl<'a> Attempt<'a> {
-    fn parse(row: &'a str) -> Option<Self> {
+    pub fn parse(row: &'a str) -> Option<Self> {
         let (timestamp, fields) = row.split_once(COLUMN)?;
         let (id, key) = match fields.split_once(KEY_SEPARATOR) {
             Some((id, key))
@@ -86,7 +83,7 @@ impl<'a> Attempt<'a> {
         Some(Self { timestamp, id, key })
     }
 
-    fn password(&self) -> io::Result<String> {
+    pub fn password(&self) -> io::Result<String> {
         let Some(key) = self.key else {
             return Ok(String::new());
         };
@@ -96,54 +93,10 @@ impl<'a> Attempt<'a> {
     }
 }
 
-pub fn show(mtm: MainThreadMarker) -> io::Result<Option<(String, String)>> {
-    let content = match path().and_then(fs::read_to_string) {
-        Ok(text) => text,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
-        Err(error) => return Err(error),
-    };
-    let mut rows = content
-        .lines()
-        .rev()
-        .filter_map(Attempt::parse)
-        .enumerate()
-        .peekable();
-    loop {
-        let alert = NSAlert::new(mtm);
-        alert.setMessageText(ns_string!("Connection attempts"));
-        let page: Vec<_> = rows.by_ref().take(PAGE_SIZE).collect();
-        if page.is_empty() {
-            alert.setInformativeText(ns_string!("No connection attempts yet."));
-            alert.addButtonWithTitle(ns_string!("Done"));
-            alert.runModal();
-            return Ok(None);
-        }
-        let picker = NSPopUpButton::new(mtm);
-        for (index, attempt) in &page {
-            picker.addItemWithTitle(&NSString::from_str(&format!(
-                "{}. {} · {}",
-                index + 1,
-                attempt.timestamp,
-                attempt.id
-            )));
-        }
-        picker.sizeToFit();
-        alert.setAccessoryView(Some(&picker));
-        alert.addButtonWithTitle(ns_string!("Use attempt"));
-        alert.addButtonWithTitle(ns_string!("Cancel"));
-        if rows.peek().is_some() {
-            alert.addButtonWithTitle(ns_string!("Older"));
-        }
-        match alert.runModal() {
-            button if button == NSAlertFirstButtonReturn => {
-                if let Some((_, attempt)) = page.get(picker.indexOfSelectedItem() as usize) {
-                    return Ok(Some((attempt.id.to_owned(), attempt.password()?)));
-                }
-                return Ok(None);
-            }
-            button if button == NSAlertThirdButtonReturn => continue,
-            _ => return Ok(None),
-        }
+pub fn read() -> io::Result<String> {
+    match path().and_then(fs::read_to_string) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(String::new()),
+        result => result,
     }
 }
 

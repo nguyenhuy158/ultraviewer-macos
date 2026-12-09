@@ -8,7 +8,7 @@ private let clientVersion = "6.6.133"
 private let separator: Character = ":"
 private let answerLimit = 4096
 
-final class Verification: NSObject, WKScriptMessageHandler, WKNavigationDelegate, NSWindowDelegate {
+final class Verification: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate, NSWindowDelegate {
     private let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 520),
                                   styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
 
@@ -24,6 +24,7 @@ final class Verification: NSObject, WKScriptMessageHandler, WKNavigationDelegate
         config.userContentController.add(self, name: callback)
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = self
+        web.uiDelegate = self
         window.contentView = web
         window.title = "Verify this Mac with UltraViewer"
         window.delegate = self
@@ -49,6 +50,22 @@ final class Verification: NSObject, WKScriptMessageHandler, WKNavigationDelegate
               action.targetFrame?.isMainFrame == false || (url.host == verificationHost && (url.port ?? 443) == 443)
         else { decisionHandler(.cancel); return }
         decisionHandler(.allow)
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+        let origin = frame.securityOrigin
+        if frame.isMainFrame && origin.protocol == "https" && origin.host == verificationHost && [0, 443].contains(origin.port) {
+            let alert = NSAlert()
+            alert.messageText = "UltraViewer verification"
+            alert.informativeText = message
+            alert.runModal()
+        }
+        completionHandler()
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        window.title = "Verification page could not load. Close and try again."
     }
 
     func windowWillClose(_ notification: Notification) { NSApp.terminate(nil) }

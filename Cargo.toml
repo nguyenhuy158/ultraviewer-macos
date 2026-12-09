@@ -8,5 +8,5 @@ publish = false
 security-framework = "3.7"
 objc2 = "0.6.5"
 linuxviewer = { path = "core", default-features = false, features = ["desktop"] }
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSAlert", "NSPopUpButton", "NSImage", "NSMenu", "NSMenuItem", "NSApplication", "NSButton", "NSControl", "NSResponder", "NSSecureTextField", "NSTextField", "NSView", "NSWindow", "NSRunningApplication"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSAlert", "NSTabView", "NSTabViewItem", "NSScrollView", "NSImage", "NSMenu", "NSMenuItem", "NSApplication", "NSButton", "NSControl", "NSResponder", "NSSecureTextField", "NSTextField", "NSView", "NSWindow", "NSRunningApplication"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString", "NSGeometry", "NSData"] }
