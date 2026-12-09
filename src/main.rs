@@ -8,6 +8,8 @@ use objc2_app_kit::{
 use objc2_foundation::{ns_string, MainThreadMarker, NSPoint, NSRect, NSSize};
 
 const FORM_ARGUMENT: &str = "--connection-form";
+const VIEWER_ARGUMENT: &str = "--viewer-session";
+const RETRY_ARGUMENT: &str = "--retry";
 const FIELD_SEPARATOR: char = '\n';
 const REMOTE_DESKTOP_SYMBOL: &str = "desktopcomputer";
 const MAX_PARTNER_ID: usize = 64;
@@ -32,9 +34,23 @@ fn partner_id(input: &str) -> Option<String> {
 }
 
 fn main() -> Result<()> {
-    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new(FORM_ARGUMENT)) {
-        if let Some((id, password)) = connection_form()? {
-            use std::io::Write;
+    use std::io::{Read, Write};
+    use std::process::{Command, Stdio};
+
+    let mut args = std::env::args().skip(1);
+    let mode = args.next();
+    if mode.as_deref() == Some(VIEWER_ARGUMENT) {
+        let mut response = String::new();
+        std::io::stdin().read_to_string(&mut response)?;
+        let (id, password) = response
+            .split_once(FIELD_SEPARATOR)
+            .ok_or("Incomplete connection details.")?;
+        return ui::run(Profile::load_or_create()?, id, password);
+    }
+    if mode.as_deref() == Some(FORM_ARGUMENT) {
+        if let Some((id, password)) =
+            connection_form(args.next().as_deref() == Some(RETRY_ARGUMENT))?
+        {
             let mut output = std::io::stdout().lock();
             if std::io::IsTerminal::is_terminal(&output) {
                 return Err("The form must be opened from the viewer.".into());
@@ -43,23 +59,37 @@ fn main() -> Result<()> {
         }
         return Ok(());
     }
-    let response = std::process::Command::new(std::env::current_exe()?)
-        .arg(FORM_ARGUMENT)
-        .output()?;
-    if !response.status.success() {
-        return Err("The connection form could not open.".into());
+    let exe = std::env::current_exe()?;
+    let mut form = Command::new(&exe);
+    form.arg(FORM_ARGUMENT);
+    loop {
+        let response = form.output()?;
+        if !response.status.success() {
+            return Err("The connection form could not open.".into());
+        }
+        if response.stdout.is_empty() {
+            return Ok(());
+        }
+        let mut viewer = Command::new(&exe)
+            .arg(VIEWER_ARGUMENT)
+            .stdin(Stdio::piped())
+            .spawn()?;
+        let sent = viewer
+            .stdin
+            .take()
+            .expect("piped viewer input")
+            .write_all(&response.stdout);
+        drop(response);
+        let status = viewer.wait()?;
+        if sent.is_ok() && status.success() {
+            return Ok(());
+        }
+        form = Command::new(&exe);
+        form.args([FORM_ARGUMENT, RETRY_ARGUMENT]);
     }
-    if response.stdout.is_empty() {
-        return Ok(());
-    }
-    let response = String::from_utf8(response.stdout)?;
-    let (id, password) = response
-        .split_once(FIELD_SEPARATOR)
-        .ok_or("Incomplete connection details.")?;
-    ui::run(Profile::load_or_create()?, id, password)
 }
 
-fn connection_form() -> Result<Option<(String, String)>> {
+fn connection_form(retry: bool) -> Result<Option<(String, String)>> {
     let mtm = MainThreadMarker::new().ok_or("Start the viewer on the macOS main thread.")?;
     let app = NSApplication::sharedApplication(mtm);
     app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
@@ -76,7 +106,11 @@ fn connection_form() -> Result<Option<(String, String)>> {
         }
     }
     alert.setMessageText(ns_string!("Connect to UltraViewer"));
-    alert.setInformativeText(ns_string!("Use the details shown on the Windows computer."));
+    alert.setInformativeText(if retry {
+        ns_string!("The connection ended unexpectedly. Check the partner details and try again.")
+    } else {
+        ns_string!("Use the details shown on the Windows computer.")
+    });
     alert.addButtonWithTitle(ns_string!("Connect"));
     alert
         .addButtonWithTitle(ns_string!("Cancel"))
